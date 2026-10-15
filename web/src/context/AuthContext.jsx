@@ -44,6 +44,7 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
+    // Step 1: creates an unverified account and emails an OTP. No token yet.
   const register = async (name, email, password, password_confirmation, pin) => {
     const response = await api.post('/register', {
       name,
@@ -52,9 +53,26 @@ export const AuthProvider = ({ children }) => {
       password_confirmation,
       pin,
     });
+    return response.data;
+  };
+
+  // Step 2: confirm the OTP. Backend returns token + user on success.
+  const verifyEmail = async (email, otp, rememberMe = true) => {
+    const response = await api.post('/otp/verify', { email, otp });
     const { access_token, user: userData } = response.data;
-    localStorage.setItem('token', access_token);
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+    if (rememberMe) {
+      localStorage.setItem('token', access_token);
+    } else {
+      sessionStorage.setItem('token', access_token);
+    }
     setUser(userData);
+    return response.data;
+  };
+
+  const resendOtp = async (email) => {
+    const response = await api.post('/otp/resend', { email });
     return response.data;
   };
 
@@ -75,7 +93,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, verifyEmail, resendOtp, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

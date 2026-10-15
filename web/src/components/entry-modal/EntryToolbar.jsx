@@ -1,8 +1,15 @@
-import { ImagePlus, Loader2, Mic, Check, ListOrdered, List, AlignLeft, Tag as TagIcon, X } from 'lucide-react';
+import { ImagePlus, Loader2, Mic, Check, ListOrdered, List, AlignLeft, Tag as TagIcon, X, Type, Bold, Italic, Underline, Strikethrough } from 'lucide-react';
 import { CARD_COLORS, MOOD_META } from '../../lib/color';
 import MoodFace from '../MoodFace';
 import EntryVoicePlayer from './EntryVoicePlayer';
 import { formatDuration } from '../../hooks/useVoiceRecorder';
+
+const FORMATS = [
+  { command: 'bold', label: 'bold (Ctrl+B)', Icon: Bold },
+  { command: 'italic', label: 'italic (Ctrl+I)', Icon: Italic },
+  { command: 'underline', label: 'underline (Ctrl+U)', Icon: Underline },
+  { command: 'strikeThrough', label: 'strikethrough', Icon: Strikethrough },
+];
 
 export default function EntryToolbar({
   ink, borderColor,
@@ -12,13 +19,75 @@ export default function EntryToolbar({
   photoUris, uploadingPhoto, fileInputRef, onPhotoUpload,
   voice,
   listMode, onListCycle,
+  onFormat, activeFormats,
   tagList, newTagInput, setNewTagInput, onAddTag, onToggleTag, onRemoveTag, allExistingTags,
 }) {
+  const anyFormatActive = Object.values(activeFormats || {}).some(Boolean);
+
   return (
     <div
       className="px-6 py-3 border-t shrink-0 relative flex items-center justify-around bg-black/[0.02] rounded-b-3xl"
       style={{ borderColor }}
     >
+      <div className="relative" ref={activePopup === 'format' ? popupRef : null}>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => togglePopup('format')}
+          className={`flex flex-col items-center gap-1 px-4 py-2 rounded-2xl transition-all ${activePopup === 'format' ? 'bg-[var(--accent-soft)] scale-105' : 'hover:bg-black/5'}`}
+          style={{ color: ink }}
+          title="text formatting"
+        >
+          <Type size={20} style={anyFormatActive ? { color: 'var(--accent)' } : undefined} />
+          <span className="text-[11.5px] font-bold">format</span>
+        </button>
+
+        {activePopup === 'format' && (
+          <div
+            className="absolute bottom-full mb-3 left-0 sm:left-2 rounded-3xl p-2.5 shadow-2xl animate-cute-pop z-50 flex items-center gap-1"
+            style={{ background: 'var(--surface)', border: '1.5px solid var(--border-soft)', boxShadow: 'var(--modal-shadow)' }}
+          >
+            {FORMATS.map(({ command, label, Icon }) => {
+              const on = !!activeFormats?.[command];
+              return (
+                <button
+                  key={command}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onFormat(command)}
+                  className={`p-2.5 rounded-2xl transition-all ${on ? 'bg-[var(--accent)] text-white scale-105' : 'text-[var(--ink)] hover:bg-[var(--surface-muted)]'}`}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={on}
+                >
+                  <Icon size={18} strokeWidth={2.4} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* List (Moved to the leftmost position) */}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={onListCycle}
+          className={`flex flex-col items-center gap-1 px-4 py-2 rounded-2xl transition-all ${listMode > 0 ? 'bg-[var(--accent-soft)] scale-105' : 'hover:bg-black/5'}`}
+          style={{ color: ink }}
+          title={`list mode: ${listMode === 1 ? 'numbered' : listMode === 2 ? 'bulleted' : 'normal text'}`}
+        >
+          {listMode === 1 ? (
+            <ListOrdered size={20} style={{ color: 'var(--accent)' }} />
+          ) : listMode === 2 ? (
+            <List size={20} style={{ color: 'var(--accent)' }} />
+          ) : (
+            <AlignLeft size={20} />
+          )}
+          <span className="text-[11.5px] font-bold">list</span>
+        </button>
+      </div>
+
       {/* Mood */}
       <div className="relative" ref={activePopup === 'mood' ? popupRef : null}>
         <button
@@ -197,26 +266,6 @@ export default function EntryToolbar({
         )}
       </div>
 
-      {/* List */}
-      <div className="relative">
-        <button
-          type="button"
-          onClick={onListCycle}
-          className={`flex flex-col items-center gap-1 px-4 py-2 rounded-2xl transition-all ${listMode > 0 ? 'bg-[var(--accent-soft)] scale-105' : 'hover:bg-black/5'}`}
-          style={{ color: ink }}
-          title={`list mode: ${listMode === 1 ? 'numbered' : listMode === 2 ? 'bulleted' : 'normal text'}`}
-        >
-          {listMode === 1 ? (
-            <ListOrdered size={20} style={{ color: 'var(--accent)' }} />
-          ) : listMode === 2 ? (
-            <List size={20} style={{ color: 'var(--accent)' }} />
-          ) : (
-            <AlignLeft size={20} />
-          )}
-          <span className="text-[11.5px] font-bold">list</span>
-        </button>
-      </div>
-
       {/* Tags */}
       <div className="relative" ref={activePopup === 'tag' ? popupRef : null}>
         <button
@@ -249,7 +298,7 @@ export default function EntryToolbar({
               ) : (
                 tagList.map((t) => (
                   <span key={t} className="flex items-center gap-1 text-[11.5px] font-bold px-2.5 py-1 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                    #{t}
+                    {t}
                     <button type="button" onClick={() => onRemoveTag(t)} className="hover:opacity-75" aria-label={`remove tag ${t}`}>
                       <X size={12} />
                     </button>
@@ -271,7 +320,7 @@ export default function EntryToolbar({
                         onClick={() => onToggleTag(t)}
                         className={`text-[11px] font-semibold px-2 py-0.5 rounded-lg transition ${isAttached ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-muted)] text-[var(--ink-soft)] hover:bg-[var(--accent-soft)]'}`}
                       >
-                        #{t}
+                        {t}
                       </button>
                     );
                   })}

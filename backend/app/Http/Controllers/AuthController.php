@@ -16,19 +16,28 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
-            'email'    => 'required|string|email|max:255|unique:users',
+            // Only VERIFIED emails count as taken; a pending signup can be retried.
+            'email'    => [
+                'required', 'string', 'email', 'max:255',
+                Rule::unique('users', 'email')->whereNotNull('email_verified_at'),
+            ],
             'password' => 'required|string|min:8|confirmed',
             'pin'      => 'required|digits:6',
         ]);
 
-        $result = $this->auth->register($validated);
+        $this->auth->register($validated);
 
-        return response()->json([
-            'message'      => 'Account created.',
-            'access_token' => $result['token'],
-            'token_type'   => 'Bearer',
-            'user'         => $result['user'],
-        ], 201);
+        return response()->json(['message' => 'Verification code sent.'], 201);
+    }
+
+    public function otpResend(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['email' => 'required|string|email']);
+
+        $this->auth->resendOtp($validated['email']);
+
+        // Same answer whether or not the account exists (no email enumeration).
+        return response()->json(['message' => 'If the account exists, a new code was sent.']);
     }
 
     public function otpVerify(Request $request): JsonResponse

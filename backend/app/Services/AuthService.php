@@ -22,20 +22,43 @@ class AuthService
      * OTP email verification is skipped (no verified sending domain yet) —
      * the account is marked verified at creation time instead.
      */
-    public function register(array $data): array
+        /**
+     * Creates (or refreshes) an UNVERIFIED account and emails a 6-digit OTP.
+     * No token is issued here; the client gets one from verifyOtp().
+     * Re-registering an email that never finished verification just
+     * overwrites the pending account. Verified emails are rejected.
+     */
+    public function register(array $data): User
     {
-        $user = User::create([
+        $user = User::where('email', $data['email'])->first() ?? new User();
+
+        if ($user->email_verified_at) {
+            throw ValidationException::withMessages([
+                'email' => ['The email has already been taken.'],
+            ]);
+        }
+
+        $user->forceFill([
             'name'              => $data['name'],
             'email'             => $data['email'],
             'password'          => Hash::make($data['password']),
             'pin_hash'          => Hash::make($data['pin']),
-            'email_verified_at' => now(),
-        ]);
+            'email_verified_at' => null,
+        ])->save();
 
-        return [
-            'user'  => $user,
-            'token' => $this->issueToken($user),
-        ];
+        $this->issueOtp($user);
+
+        return $user;
+    }
+
+    /** Sends a fresh code to an unverified account. Silent if none exists. */
+    public function resendOtp(string $email): void
+    {
+        $user = User::where('email', $email)->first();
+
+        if ($user && !$user->email_verified_at) {
+            $this->issueOtp($user);
+        }
     }
 
     public function issueOtp(User $user): void
@@ -48,7 +71,7 @@ class AuthService
             'otp_attempts'   => 0,
         ])->save();
 
-        Mail::to($user->email)->send(new OtpMail($code));
+        Mail::to($user->email)->send(new OtpMail($user->name, $code));
     }
 
     /**
@@ -122,7 +145,7 @@ class AuthService
             ])->status(401);
         }
 
-        $this->backfillVerification($user);
+        $this->assertVerified($user, 'email');
         $this->resetPinLockout($user);
 
         return [
@@ -145,7 +168,7 @@ class AuthService
             ]);
         }
 
-        $this->backfillVerification($user);
+        $this->assertVerified($user, 'pin');
 
         if ($user->pin_locked_until && now()->lessThan($user->pin_locked_until)) {
             throw ValidationException::withMessages([
@@ -206,10 +229,17 @@ class AuthService
      * locked out, heal them here the moment they prove ownership of the
      * account (correct password or correct PIN).
      */
-    private function backfillVerification(User $user): void
+    
+    /**
+     * Unverified accounts cannot log in. The client reacts to this 403 by
+     * requesting a new OTP and opening the verification screen.
+     */
+    private function assertVerified(User $user, string $field): void
     {
         if (!$user->email_verified_at) {
-            $user->forceFill(['email_verified_at' => now()])->save();
+            throw ValidationException::withMessages([
+                $field => ['Email not verified.'],
+            ])->status(403);
         }
     }
 

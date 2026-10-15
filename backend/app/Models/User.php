@@ -21,6 +21,9 @@ class User extends Authenticatable
         'avatar_url',
         'profile_picture',
         'voice_recording',
+        'google_id',
+        'email_verified_at',
+        'pin_hash',
     ];
 
 

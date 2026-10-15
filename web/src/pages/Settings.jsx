@@ -24,7 +24,7 @@ export default function Settings() {
 
   return (
     <div
-      className="min-h-screen px-4 sm:px-8 md:px-12 py-8 transition-colors duration-200 lowercase"
+      className="min-h-screen px-4 sm:px-8 md:px-12 py-8 transition-colors duration-200"
       style={{ background: 'var(--bg-page)' }}
     >
       <div className="max-w-6xl mx-auto flex flex-col gap-8">

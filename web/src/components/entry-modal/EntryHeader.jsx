@@ -39,16 +39,17 @@ export default function EntryHeader({
         {editing ? (
           <button
             onClick={onSave}
-            className="text-[13px] font-bold transition-transform hover:scale-105 p-1"
-            style={{ color: 'var(--accent)' }}
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-2xl text-[13px] font-bold text-white shadow-sm transition-all hover:scale-105 active:scale-95 hover:shadow-md cursor-pointer"
+            style={{ background: 'var(--accent)' }}
             aria-label="save entry"
+            title="save entry"
           >
-            <Check size={20} strokeWidth={2.5} />
+            <Check size={16} strokeWidth={3} />
           </button>
         ) : (
           <button
             onClick={onStartEdit}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl text-[13px] font-bold transition hover:bg-black/5"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl text-[13px] font-bold transition hover:bg-black/5 cursor-pointer"
             style={{ color: ink }}
             aria-label="edit entry"
           >

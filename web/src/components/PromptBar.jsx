@@ -17,8 +17,8 @@ const PRESET_PROMPTS = [
   'What would make today feel like a good day?',
 ];
 
-export default function PromptBar({ onUsePrompt }) {
-  const [visible, setVisible] = useState(true);
+export default function PromptBar({ onUsePrompt, onActivePromptChange, hasTitle = false }) {
+  const [visible, setVisible] = useState(!hasTitle);
   const [prompt, setPrompt] = useState(
     () => PRESET_PROMPTS[Math.floor(Math.random() * PRESET_PROMPTS.length)]
   );
@@ -31,15 +31,27 @@ export default function PromptBar({ onUsePrompt }) {
   const [composerVisible, setComposerVisible] = useState(false);
   const [draft, setDraft] = useState('');
 
+  const [prevHasTitle, setPrevHasTitle] = useState(hasTitle);
+  if (hasTitle !== prevHasTitle) {
+    setPrevHasTitle(hasTitle);
+    if (hasTitle) setVisible(false);
+  }
+
   useEffect(() => {
     const raw = localStorage.getItem(MY_PROMPTS_KEY);
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setMyPrompts(parsed);
-      } catch (e) {}
+      } catch (e) { }
     }
   }, []);
+
+  useEffect(() => {
+    onActivePromptChange?.(visible ? prompt : null);
+  }, [visible, prompt, onActivePromptChange]);
+
+  useEffect(() => () => onActivePromptChange?.(null), [onActivePromptChange]);
 
   const persistMyPrompts = useCallback((next) => {
     setMyPrompts(next);
@@ -124,7 +136,7 @@ export default function PromptBar({ onUsePrompt }) {
           </p>
         </div>
       </div>
-      
+
       <button
         onClick={() => setVisible(false)}
         className="absolute top-3 right-3 p-1 rounded-full hover:bg-black/5 text-[var(--ink-soft)] transition-colors"
@@ -189,7 +201,7 @@ export default function PromptBar({ onUsePrompt }) {
                 <span>New</span>
               </button>
             </div>
-            
+
             <div className="flex-1 overflow-y-auto p-2">
               {myPrompts.length > 0 && (
                 <>
@@ -218,7 +230,7 @@ export default function PromptBar({ onUsePrompt }) {
                   <div className="text-[10px] font-bold text-[var(--ink-soft)] uppercase tracking-wider px-3 mt-4 mb-1">Suggested</div>
                 </>
               )}
-              
+
               {allPrompts.filter(p => !myPrompts.includes(p)).map((p, i) => (
                 <button
                   key={`all-${i}`}
@@ -233,7 +245,7 @@ export default function PromptBar({ onUsePrompt }) {
                 </button>
               ))}
             </div>
-            
+
             <div className="p-3 border-t border-[var(--border-soft)] shrink-0 flex justify-center">
               <button
                 onClick={() => setShowAll(false)}
@@ -250,7 +262,7 @@ export default function PromptBar({ onUsePrompt }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={() => setComposerVisible(false)}>
           <div className="bg-[var(--surface)] rounded-2xl w-full max-w-md p-5 shadow-xl border border-[var(--border-soft)]" onClick={e => e.stopPropagation()}>
             <h3 className="text-[15px] font-bold text-[var(--ink)] mb-3">Create a prompt</h3>
-            
+
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -259,11 +271,11 @@ export default function PromptBar({ onUsePrompt }) {
               maxLength={MAX_PROMPT_LENGTH}
               autoFocus
             />
-            
+
             <div className="text-right text-[11px] text-[var(--ink-soft)] mb-4">
               {draft.length}/{MAX_PROMPT_LENGTH}
             </div>
-            
+
             <div className="flex items-center justify-end gap-2">
               <button
                 onClick={() => setComposerVisible(false)}
